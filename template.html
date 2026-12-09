@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>客户负责人查询</title>
+<style>
+  :root{
+    --bg:#f6f7f9;
+    --surface:#ffffff;
+    --ink:#16181d;
+    --ink-2:#5b6472;
+    --ink-3:#8b94a3;
+    --line:#e4e7ec;
+    --accent:#1f6feb;
+    --radius:10px;
+    --shadow:0 1px 2px rgba(16,24,40,.06),0 1px 3px rgba(16,24,40,.04);
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg);
+    color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    font-size:15px;
+    line-height:1.55;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+  /* 责任人色系：颜色即身份编码 */
+  [data-owner="童宇航"]{--c:#1d4ed8;--cbg:#eaf0fe;--cbd:#c7d7fb}
+  [data-owner="李龙至"]{--c:#0f766e;--cbg:#e6f5f3;--cbd:#bfe5e0}
+  [data-owner="梅松阳"]{--c:#a16207;--cbg:#fbf3e2;--cbd:#eeddb8}
+  [data-owner="黄俊凯"]{--c:#6d28d9;--cbg:#f1ebfd;--cbd:#dccdfa}
+  [data-owner="石宇乐"]{--c:#b91c5c;--cbg:#fcebf2;--cbd:#f6cfe0}
+
+  header.top{padding:34px 0 0}
+  .kicker{
+    display:inline-flex;align-items:center;gap:6px;
+    font-size:12px;letter-spacing:.08em;text-transform:uppercase;
+    color:var(--ink-3);font-weight:600;
+  }
+  .kicker::before{content:"";width:14px;height:2px;background:var(--accent);border-radius:1px}
+  h1{
+    font-size:clamp(24px,4vw,32px);
+    line-height:1.25;margin:10px 0 6px;letter-spacing:-.02em;font-weight:700;
+  }
+  .sub{color:var(--ink-2);margin:0;font-size:14px}
+  .sub b{color:var(--ink);font-weight:600}
+
+  /* 搜索区 */
+  .searchbar{
+    position:sticky;top:0;z-index:20;
+    background:linear-gradient(to bottom,var(--bg) 72%,rgba(246,247,249,0));
+    padding:18px 0 14px;margin-top:14px;
+  }
+  .field{
+    display:flex;align-items:center;gap:10px;
+    background:var(--surface);border:1px solid var(--line);border-radius:12px;
+    padding:0 14px;height:54px;
+    box-shadow:var(--shadow);
+    transition:border-color .16s ease, box-shadow .16s ease;
+  }
+  .field:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px rgba(31,111,235,.12)}
+  .field svg{flex:0 0 auto;color:var(--ink-3)}
+  #q{
+    flex:1;border:0;outline:0;background:transparent;
+    font-size:16px;color:var(--ink);font-family:inherit;
+    min-width:0;height:100%;
+  }
+  #q::placeholder{color:var(--ink-3)}
+  .clear{
+    border:0;background:transparent;cursor:pointer;color:var(--ink-3);
+    font-size:20px;line-height:1;padding:6px;border-radius:6px;display:none;
+  }
+  .clear:hover{background:var(--bg);color:var(--ink)}
+  .clear.on{display:block}
+  .clear:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+  /* 负责人筛选 */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  .chip{
+    border:1px solid var(--line);background:var(--surface);color:var(--ink-2);
+    border-radius:999px;padding:6px 13px;font-size:13px;font-weight:500;
+    cursor:pointer;font-family:inherit;
+    display:inline-flex;align-items:center;gap:7px;
+    transition:background .14s ease,border-color .14s ease,color .14s ease;
+  }
+  .chip .dot{width:7px;height:7px;border-radius:50%;background:var(--c,var(--ink-3));flex:0 0 auto}
+  .chip .num{color:var(--ink-3);font-variant-numeric:tabular-nums;font-size:12px}
+  .chip:hover{border-color:#c9cfd9;color:var(--ink)}
+  .chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  .chip[aria-pressed="true"]{
+    background:var(--cbg,var(--ink));border-color:var(--cbd,var(--ink));
+    color:var(--c,var(--surface));font-weight:600;
+  }
+  .chip[aria-pressed="true"] .num{color:var(--c);opacity:.75}
+
+  /* 结果 */
+  .resultbar{
+    display:flex;align-items:baseline;justify-content:space-between;gap:12px;
+    padding:6px 0 14px;border-bottom:1px solid var(--line);
+  }
+  .count{font-size:13px;color:var(--ink-2)}
+  .count strong{color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
+  .hint{font-size:12px;color:var(--ink-3)}
+
+  ul.cards{
+    list-style:none;margin:18px 0 0;padding:0;
+    display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px;
+  }
+  .card{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:14px 16px;box-shadow:var(--shadow);
+    display:flex;flex-direction:column;gap:8px;
+    position:relative;overflow:hidden;
+    transition:border-color .14s ease, transform .14s ease;
+  }
+  .card::before{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--c,var(--line));
+  }
+  .card:hover{border-color:#cfd6e0}
+  .card-top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+  .cname{
+    font-size:16px;font-weight:600;margin:0;letter-spacing:-.01em;
+    overflow-wrap:anywhere;
+  }
+  .owner-tag{
+    flex:0 0 auto;font-size:12px;font-weight:600;color:var(--c);
+    background:var(--cbg);border:1px solid var(--cbd);
+    border-radius:999px;padding:3px 10px;white-space:nowrap;
+  }
+  .note{
+    margin:0;font-size:13px;color:var(--ink-2);line-height:1.5;
+    overflow-wrap:anywhere;
+  }
+  .note.empty{color:var(--ink-3);font-style:normal}
+  mark{background:#fff3bf;color:inherit;padding:0 1px;border-radius:2px}
+
+  .empty-state{
+    display:none;text-align:center;padding:56px 20px;
+    background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);margin-top:18px;
+  }
+  .empty-state.on{display:block}
+  .empty-state h2{font-size:16px;margin:0 0 8px;font-weight:600}
+  .empty-state p{margin:0;color:var(--ink-2);font-size:14px}
+  .empty-state .sugg{margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+  .sugg button{
+    border:1px solid var(--line);background:var(--bg);border-radius:999px;
+    padding:5px 12px;font-size:13px;cursor:pointer;color:var(--ink-2);font-family:inherit;
+  }
+  .sugg button:hover{border-color:#c9cfd9;color:var(--ink)}
+
+  footer{
+    margin:40px 0 0;padding:20px 0 36px;border-top:1px solid var(--line);
+    font-size:12px;color:var(--ink-3);line-height:1.7;
+  }
+  footer p{margin:0 0 3px}
+  footer code{
+    background:#eceff3;border-radius:4px;padding:1px 5px;
+    font-size:11px;color:var(--ink-2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  }
+
+  @media (max-width:520px){
+    .wrap{padding:0 14px}
+    header.top{padding-top:24px}
+    ul.cards{grid-template-columns:1fr}
+    .field{height:50px}
+    #q{font-size:16px}
+  }
+
+  @media print{
+    .searchbar,.filters,.hint,.sugg{display:none!important}
+    body{background:#fff;font-size:11pt}
+    .card{box-shadow:none;break-inside:avoid;border-color:#ccc}
+    ul.cards{grid-template-columns:repeat(2,1fr)}
+    footer{border-top:1px solid #ccc}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important;animation:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <span class="kicker">电气研发部 · 内部查询</span>
+    <h1>客户负责人查询</h1>
+    <p class="sub">输入客户名任意片段，立刻查到对接负责人。共 <b id="total">0</b> 个客户，<b>5</b> 位负责人。</p>
+  </header>
+
+  <div class="searchbar">
+    <div class="field">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="11" cy="11" r="7"></circle><path d="M20 20l-3.5-3.5"></path>
+      </svg>
+      <label for="q" class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">搜索客户名称</label>
+      <input id="q" type="search" placeholder="搜索客户名称，如 华迪、卡尔弗、仙工…" autocomplete="off" enterkeyhint="search">
+      <button class="clear" id="clear" type="button" aria-label="清空搜索">×</button>
+    </div>
+    <div class="filters" id="filters" role="group" aria-label="按负责人筛选"></div>
+  </div>
+
+  <div class="resultbar">
+    <span class="count">找到 <strong id="shown">0</strong> 个客户</span>
+    <span class="hint" id="modeHint">显示全部</span>
+  </div>
+
+  <ul class="cards" id="cards" aria-live="polite"></ul>
+
+  <div class="empty-state" id="empty">
+    <h2>没找到这个客户</h2>
+    <p>换个写法试试，或者只输入客户名的两三个字。</p>
+    <div class="sugg" id="sugg"></div>
+  </div>
+
+  <footer>
+    <p>数据来源：飞书 ·「技术中心客户问题跟进表」→ 数据表「客户技术支持」（客户名称 / 责任人 / 备注）。</p>
+    <p>数据快照时间：2026-12-07。负责人如有调整，需要重新生成页面才会更新。</p>
+    <p>本页仅含客户名、负责人、备注，不含任何联系方式或凭据。</p>
+  </footer>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  try{
+    var DATA = [{"n":"上海今灏","o":"李龙至","r":""},{"n":"上海巴禹","o":"李龙至","r":"汇川变频器产品"},{"n":"上海粒米","o":"李龙至","r":""},{"n":"华迪机械","o":"李龙至","r":"收放卷设备（西门子做主站搭配SV660F）"},{"n":"卡尔弗","o":"李龙至","r":"水平点对点运送物料。"},{"n":"嘉迈德","o":"李龙至","r":""},{"n":"奥星","o":"李龙至","r":"制药设备（目前有使用汇川变频器和远程IO模块）"},{"n":"海克昂","o":"李龙至","r":""},{"n":"特吕","o":"李龙至","r":""},{"n":"睿朗德","o":"李龙至","r":""},{"n":"贤希机械","o":"李龙至","r":""},{"n":"迈科","o":"李龙至","r":"西门子产品"},{"n":"邓氏","o":"李龙至","r":"众辰变频器"},{"n":"龙辰园-","o":"李龙至","r":"MD610"},{"n":"众软创","o":"梅松阳","r":""},{"n":"传宏","o":"梅松阳","r":"汇川机器人仿真"},{"n":"昆山博通","o":"梅松阳","r":""},{"n":"星动智能","o":"梅松阳","r":""},{"n":"沁恒","o":"梅松阳","r":""},{"n":"科德机械","o":"梅松阳","r":""},{"n":"行芝达","o":"梅松阳","r":""},{"n":"誉晟兴环境有限公司","o":"梅松阳","r":""},{"n":"超锐地坪机械","o":"梅松阳","r":""},{"n":"迎隆智能","o":"梅松阳","r":""},{"n":"锐派","o":"梅松阳","r":""},{"n":"黄山诺帆","o":"梅松阳","r":""},{"n":"三立汇众","o":"石宇乐","r":""},{"n":"上元立交","o":"石宇乐","r":""},{"n":"上海为杜","o":"石宇乐","r":""},{"n":"仙工","o":"石宇乐","r":""},{"n":"工讯","o":"石宇乐","r":""},{"n":"权安","o":"石宇乐","r":""},{"n":"上海锐派","o":"童宇航","r":""},{"n":"上海雀巢","o":"童宇航","r":""},{"n":"华丝微","o":"童宇航","r":""},{"n":"康纳雷克","o":"童宇航","r":"机器人"},{"n":"张家港元久","o":"童宇航","r":""},{"n":"德佳珠海","o":"童宇航","r":""},{"n":"昆山胜恒","o":"童宇航","r":""},{"n":"景中景","o":"童宇航","r":""},{"n":"沁艾","o":"童宇航","r":""},{"n":"福洛米特","o":"童宇航","r":""},{"n":"菱肯","o":"童宇航","r":""},{"n":"裕鑫","o":"童宇航","r":""},{"n":"迈禔","o":"童宇航","r":""},{"n":"三信","o":"黄俊凯","r":""},{"n":"上海天九","o":"黄俊凯","r":""},{"n":"上海泓诚鑫","o":"黄俊凯","r":""},{"n":"东云","o":"黄俊凯","r":""},{"n":"凯宫","o":"黄俊凯","r":""},{"n":"南通达塔（迈欧特）","o":"黄俊凯","r":""},{"n":"居尚","o":"黄俊凯","r":""},{"n":"新疆嘉泰","o":"黄俊凯","r":""},{"n":"晋城","o":"黄俊凯","r":""},{"n":"江苏迦南","o":"黄俊凯","r":""},{"n":"罗芙尼","o":"黄俊凯","r":""},{"n":"迈欧特","o":"黄俊凯","r":""},{"n":"鑫立龙","o":"黄俊凯","r":""}];
+
+    var q = document.getElementById('q');
+    var clearBtn = document.getElementById('clear');
+    var filtersEl = document.getElementById('filters');
+    var cardsEl = document.getElementById('cards');
+    var shownEl = document.getElementById('shown');
+    var totalEl = document.getElementById('total');
+    var modeHint = document.getElementById('modeHint');
+    var emptyEl = document.getElementById('empty');
+    var suggEl = document.getElementById('sugg');
+
+    var OWNER_ORDER = ["童宇航","李龙至","梅松阳","黄俊凯","石宇乐"];
+    var activeOwner = 'all';
+
+    totalEl.textContent = DATA.length;
+
+    var counts = {};
+    DATA.forEach(function(r){ counts[r.o] = (counts[r.o]||0)+1; });
+
+    // 构建筛选按钮
+    var frag = document.createDocumentFragment();
+    function makeChip(label, key, num){
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'chip';
+      b.setAttribute('aria-pressed', key === activeOwner ? 'true' : 'false');
+      b.dataset.key = key;
+      if(key !== 'all'){ b.setAttribute('data-owner', key); }
+      b.innerHTML = (key==='all' ? '' : '<span class="dot"></span>') +
+                    '<span>'+label+'</span><span class="num">'+num+'</span>';
+      b.addEventListener('click', function(){
+        activeOwner = key;
+        Array.prototype.forEach.call(filtersEl.children, function(c){
+          c.setAttribute('aria-pressed', c.dataset.key === key ? 'true' : 'false');
+        });
+        render();
+      });
+      return b;
+    }
+    frag.appendChild(makeChip('全部', 'all', DATA.length));
+    OWNER_ORDER.forEach(function(o){
+      if(counts[o]) frag.appendChild(makeChip(o, o, counts[o]));
+    });
+    filtersEl.appendChild(frag);
+
+    function esc(s){
+      return String(s).replace(/[&<>"']/g, function(c){
+        return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+      });
+    }
+    function highlight(text, term){
+      var safe = esc(text);
+      if(!term) return safe;
+      var re = new RegExp('(' + term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&') + ')', 'gi');
+      return safe.replace(re, '<mark>$1</mark>');
+    }
+
+    function render(){
+      var term = q.value.trim();
+      var low = term.toLowerCase();
+      var list = DATA.filter(function(r){
+        if(activeOwner !== 'all' && r.o !== activeOwner) return false;
+        if(!low) return true;
+        return r.n.toLowerCase().indexOf(low) !== -1 || (r.r && r.r.toLowerCase().indexOf(low) !== -1);
+      });
+
+      shownEl.textContent = list.length;
+      modeHint.textContent = activeOwner === 'all'
+        ? (term ? '搜索：' + term : '显示全部')
+        : '负责人：' + activeOwner + (term ? ' · 搜索：' + term : '');
+
+      cardsEl.innerHTML = '';
+      var f = document.createDocumentFragment();
+      list.forEach(function(r){
+        var li = document.createElement('li');
+        li.className = 'card';
+        li.setAttribute('data-owner', r.o);
+        var note = r.r
+          ? '<p class="note">' + highlight(r.r, term) + '</p>'
+          : '<p class="note empty">暂无备注</p>';
+        li.innerHTML =
+          '<div class="card-top">' +
+            '<h3 class="cname">' + highlight(r.n, term) + '</h3>' +
+            '<span class="owner-tag">' + esc(r.o) + '</span>' +
+          '</div>' + note;
+        f.appendChild(li);
+      });
+      cardsEl.appendChild(f);
+
+      emptyEl.classList.toggle('on', list.length === 0);
+      if(list.length === 0){
+        suggEl.innerHTML = '';
+        var guesses = DATA.filter(function(r){ return r.n.indexOf(term.charAt(0)) !== -1; }).slice(0,4);
+        (guesses.length ? guesses : DATA.slice(0,4)).forEach(function(r){
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.textContent = r.n;
+          b.addEventListener('click', function(){ q.value = r.n; render(); q.focus(); });
+          suggEl.appendChild(b);
+        });
+      }
+      clearBtn.classList.toggle('on', term.length > 0);
+    }
+
+    q.addEventListener('input', render);
+    clearBtn.addEventListener('click', function(){ q.value=''; render(); q.focus(); });
+
+    render();
+  }catch(e){
+    var fb = document.getElementById('cards');
+    if(fb){ fb.innerHTML = '<li class="card"><p class="note">查询脚本未能启动，请刷新页面重试。</p></li>'; }
+  }
+})();
+</script>
+</body>
+</html>
