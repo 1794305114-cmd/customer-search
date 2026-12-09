@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 """从飞书多维表格同步客户负责人数据，重新生成 index.html"""
 import os, sys, json, re
+from datetime import datetime, timezone, timedelta
 import urllib.request, urllib.error
 
 APP_ID = os.environ.get("FEISHU_APP_ID", "cli_aac35ba76778dcba")
@@ -73,6 +74,8 @@ def main():
     out, n = re.subn(r"var DATA = \[.*?\];", lambda m: "var DATA = " + data + ";", tpl, count=1, flags=re.S)
     if n != 1:
         sys.exit("模板中未找到 DATA 占位，替换失败")
+    stamp = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
+    out = out.replace('<meta charset="UTF-8">', '<meta charset="UTF-8">\n<meta name="last-sync" content="%s">' % stamp, 1)
     open("index.html", "w", encoding="utf-8").write(out)
     from collections import Counter
     print("同步完成: %d 条" % len(rows))
